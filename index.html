@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1e242b" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الزيتون والتمور" />
@@ -248,8 +249,8 @@
             </div>
             <div class="action-buttons">
               <button class="btn btn-light" onclick="resetInvoiceForm()">إلغاء</button>
-              <button class="btn btn-orange" onclick="saveInvoice(false)">💾 حفظ الوصل والخصم من المخزون</button>
-              <button class="btn btn-green" onclick="saveInvoice(true)">🖨️ حفظ وطباعة الوصل</button>
+              <button class="btn btn-orange" onclick="saveInvoice(false)">💾 حفظ الوصل سحابياً والخصم من المخزون</button>
+              <button class="btn btn-green" onclick="saveInvoice(true)">🖨️ حفظ سحابياً وطباعة الوصل</button>
             </div>
           </div>
         </div>
@@ -437,7 +438,7 @@
       <div class="form-group"><label class="form-label">سعر الشراء / التكلفة (DZD):</label><input type="number" step="0.01" id="prodCost" value="0" /></div>
       <div class="form-group"><label class="form-label">سعر البيع الافتراضي (DZD):</label><input type="number" step="0.01" id="prodPrice" value="0" /></div>
       <div class="form-group"><label class="form-label">الكمية المتوفرة في المخزون:</label><input type="number" step="0.01" id="prodStock" value="0" /></div>
-      <button class="btn btn-green" style="width:100%;" onclick="saveProduct()">حفظ المنتج</button>
+      <button class="btn btn-green" style="width:100%;" onclick="saveProduct()">حفظ المنتج سحابياً</button>
     </div>
   </div>
 
@@ -452,7 +453,7 @@
       <div class="form-group"><label class="form-label">رقم الهاتف:</label><input type="text" id="storePhoneInput" /></div>
       <div class="form-group"><label class="form-label">العنوان / الحي:</label><input type="text" id="storeAddressInput" /></div>
       <div class="form-group"><label class="form-label">دين سابق (افتتاحي DZD):</label><input type="number" step="0.01" id="storeInitialDebt" value="0" /></div>
-      <button class="btn btn-orange" style="width:100%;" onclick="saveStore()">حفظ المحل</button>
+      <button class="btn btn-orange" style="width:100%;" onclick="saveStore()">حفظ المحل سحابياً</button>
     </div>
   </div>
 
@@ -466,7 +467,7 @@
       <div class="form-group"><label class="form-label">نوع / بيان المصروف:</label><input type="text" id="expTitleInput" /></div>
       <div class="form-group"><label class="form-label">المبلغ (DZD):</label><input type="number" step="0.01" id="expAmountInput" /></div>
       <div class="form-group"><label class="form-label">ملاحظات (اختياري):</label><input type="text" id="expNotesInput" /></div>
-      <button class="btn btn-red" style="width:100%;" onclick="saveExpense()">حفظ المصروف</button>
+      <button class="btn btn-red" style="width:100%;" onclick="saveExpense()">حفظ المصروف سحابياً</button>
     </div>
   </div>
 
@@ -491,10 +492,10 @@
   <div id="print-area"></div>
 
   <script>
-    const DEFAULT_SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzDWSOak4d4luzNKbPCOo_-xBtCW1mPFwPl2NeqYctTdTJOrWmBEWz8YJas5q9GzXI5/exec';
+    const DEFAULT_SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzelbcRJURWTSIAG_h0ChroQBAlXkKr1KdcyG80DUVN5q1P9oxNcrhgRmWd53_g6Ajz/exec';
     const ADMIN_PIN = '1234';
 
-    let SHEETS_API_URL = localStorage.getItem('olive_sheets_url') || DEFAULT_SHEETS_API_URL;
+    let SHEETS_API_URL = DEFAULT_SHEETS_API_URL;
     let isAdmin = false;
     let stores = [];
     let products = [];
@@ -836,9 +837,13 @@
       const amount = parseFloat(document.getElementById('expAmountInput').value) || 0;
       const notes = document.getElementById('expNotesInput').value.trim();
       if (!title || amount <= 0) { alert('يرجى إدخال بيان المصروف والمبلغ.'); return; }
-      await sheetWrite('insert', 'expenses', { title, amount, notes });
-      closeModal('expenseModal');
-      await loadAllData();
+      try {
+        await sheetWrite('insert', 'expenses', { title, amount, notes });
+        closeModal('expenseModal');
+        await loadAllData();
+      } catch (err) {
+        alert('حدث خطأ أثناء حفظ المصروف: ' + err.message);
+      }
     }
 
     function renderExpenses() {
@@ -855,8 +860,12 @@
 
     async function deleteExpense(id) {
       if (!confirm('حذف هذا المصروف؟')) return;
-      await sheetWrite('delete', 'expenses', {}, id);
-      await loadAllData();
+      try {
+        await sheetWrite('delete', 'expenses', {}, id);
+        await loadAllData();
+      } catch (err) {
+        alert('حدث خطأ أثناء حذف المصروف: ' + err.message);
+      }
     }
 
     function renderArchive() {
@@ -904,13 +913,17 @@
         stock: parseFloat(document.getElementById('prodStock').value) || 0
       };
       if (!payload.name) { alert('أدخل اسم المنتج'); return; }
-      if (id) {
-        await sheetWrite('update', 'products', payload, id);
-      } else {
-        await sheetWrite('insert', 'products', payload);
+      try {
+        if (id) {
+          await sheetWrite('update', 'products', payload, id);
+        } else {
+          await sheetWrite('insert', 'products', payload);
+        }
+        closeModal('productModal');
+        await loadAllData();
+      } catch (err) {
+        alert('حدث خطأ أثناء حفظ المنتج: ' + err.message);
       }
-      closeModal('productModal');
-      await loadAllData();
     }
 
     function renderProducts() {
@@ -939,14 +952,18 @@
     async function saveStore() {
       const name = document.getElementById('storeNameInput').value.trim();
       if (!name) { alert('أدخل اسم المحل'); return; }
-      await sheetWrite('insert', 'stores', {
-        name,
-        phone: document.getElementById('storePhoneInput').value.trim(),
-        address: document.getElementById('storeAddressInput').value.trim(),
-        total_debt: parseFloat(document.getElementById('storeInitialDebt').value) || 0
-      });
-      closeModal('storeModal');
-      await loadAllData();
+      try {
+        await sheetWrite('insert', 'stores', {
+          name,
+          phone: document.getElementById('storePhoneInput').value.trim(),
+          address: document.getElementById('storeAddressInput').value.trim(),
+          total_debt: parseFloat(document.getElementById('storeInitialDebt').value) || 0
+        });
+        closeModal('storeModal');
+        await loadAllData();
+      } catch (err) {
+        alert('حدث خطأ أثناء حفظ المحل: ' + err.message);
+      }
     }
 
     function renderStores() {
@@ -963,8 +980,12 @@
 
     async function deleteStore(id) {
       if (!confirm('حذف المحل نهائياً؟')) return;
-      await sheetWrite('delete', 'stores', {}, id);
-      await loadAllData();
+      try {
+        await sheetWrite('delete', 'stores', {}, id);
+        await loadAllData();
+      } catch (err) {
+        alert('حدث خطأ أثناء حذف المحل: ' + err.message);
+      }
     }
 
     function renderDebts() {
@@ -985,10 +1006,14 @@
       const amount = parseFloat(val);
       if (!amount || amount <= 0) return;
 
-      await sheetWrite('update', 'stores', { total_debt: Number(currentDebt) - amount }, storeId);
-      await sheetWrite('insert', 'debt_payments', { store_id: storeId, store_name: storeName, amount });
-      alert('✅ تم تسجيل الدفعة وتحديث رصيد الدين!');
-      await loadAllData();
+      try {
+        await sheetWrite('update', 'stores', { total_debt: Number(currentDebt) - amount }, storeId);
+        await sheetWrite('insert', 'debt_payments', { store_id: storeId, store_name: storeName, amount });
+        alert('✅ تم تسجيل الدفعة وتحديث رصيد الدين!');
+        await loadAllData();
+      } catch (err) {
+        alert('حدث خطأ أثناء تسجيل الدفعة: ' + err.message);
+      }
     }
 
     function openScannerModal() {
