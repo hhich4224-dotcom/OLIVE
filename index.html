@@ -957,10 +957,9 @@
   <script>
     // =========================================================
     // 1. إعدادات الاتصال بقاعدة البيانات السحابية Supabase
-    // ضع بيانات مشروعك من Supabase هنا:
     // =========================================================
     const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
-    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const SUPABASE_ANON_KEY = 'sb_publishable_9SZA97MNNKjvPHF5OiMOxw_4hBicoGj';
     const ADMIN_PIN = '1234'; // الرمز السري لوضع المدير (يمكنك تغييره)
 
     let db = null;
@@ -976,7 +975,7 @@
     function initSupabase() {
       const badge = document.getElementById('connBadge');
       if (SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
-        badge.textContent = 'يرجى وضع مفاتيح Supabase';
+        badge.textContent = 'يرجى وضع رابط المشروع';
         badge.className = 'badge badge-conn-err';
         return false;
       }
@@ -1568,7 +1567,6 @@
     // 2. دعم تثبيت التطبيق على أي هاتف (PWA Manifest + SW)
     // =========================================================
     function setupPWA() {
-      // توليد أيقونة SVG عالية الدقة للتطبيق
       const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
         <rect width="512" height="512" rx="110" fill="#1c2229"/>
         <circle cx="256" cy="256" r="170" fill="#e67e22"/>
@@ -1576,13 +1574,11 @@
       </svg>`;
       const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgIcon)));
 
-      // إضافة أيقونة آبل
       const appleIcon = document.createElement('link');
       appleIcon.rel = 'apple-touch-icon';
       appleIcon.href = iconUrl;
       document.head.appendChild(appleIcon);
 
-      // إنشاء ملف Manifest ديناميكي
       const manifest = {
         name: 'توزيع الزيتون والتمور',
         short_name: 'الزيتون والتمور',
@@ -1602,7 +1598,6 @@
       manifestLink.href = URL.createObjectURL(manifestBlob);
       document.head.appendChild(manifestLink);
 
-      // تسجيل Service Worker لتمكين التثبيت على أندرويد وكروم
       if ('serviceWorker' in navigator) {
         const swCode = `
           self.addEventListener('install', e => self.skipWaiting());
@@ -1613,7 +1608,6 @@
         navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
       }
 
-      // التقاط حدث التثبيت على الأندرويد والحاسوب
       let deferredPrompt;
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
@@ -1631,7 +1625,6 @@
         deferredPrompt = null;
       });
 
-      // إظهار تعليمات التثبيت لمستخدمي الآيفون Safari
       const isIos = /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
       if (isIos && !isStandalone) {
@@ -1639,7 +1632,6 @@
       }
     }
 
-    // التشغيل عند تحميل الصفحة
     window.addEventListener('DOMContentLoaded', () => {
       setupPWA();
       initSupabase();
