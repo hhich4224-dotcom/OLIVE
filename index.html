@@ -177,7 +177,7 @@
     }
 
     .badge-conn-ok { background: #dcfce7; color: #166534; }
-    .badge-conn-err { background: #fee2e2; color: #991b1b; }
+    .badge-conn-err { background: #fee2e2; color: #991b1b; cursor: pointer; }
     .badge-mode-normal { background: #fef3c7; color: #92400e; }
     .badge-mode-admin { background: #dbeafe; color: #1e40af; }
 
@@ -582,7 +582,7 @@
       <div class="topbar-right">
         <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
         <h1 class="page-title" id="headerTitle">كتابة وصل جديد</h1>
-        <span class="badge badge-conn-err" id="connBadge">جاري الاتصال...</span>
+        <span class="badge badge-conn-err" id="connBadge" onclick="openSetupModal()" title="اضغط لإعداد رابط السحابة">جاري الاتصال...</span>
         <span class="badge badge-mode-normal" id="modeBadge">وضع العرض العادي</span>
       </div>
       <div class="topbar-left">
@@ -811,6 +811,25 @@
 
   <!-- ================= النوافذ المنبثقة ================= -->
 
+  <!-- نافذة إعداد رابط المشروع السحابي -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>إعداد الاتصال بقاعدة البيانات Supabase</h3>
+        <button class="btn btn-light" onclick="closeModal('setupModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">رابط المشروع (Project URL):</label>
+        <input type="text" id="setupUrlInput" placeholder="https://lchbszcqwaaocwrxuedq.supabase.co" dir="ltr" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">مفتاح الربط (API Key):</label>
+        <input type="text" id="setupKeyInput" dir="ltr" />
+      </div>
+      <button class="btn btn-green" style="width:100%;" onclick="saveCloudSetup()">حفظ والاتصال بالسحابة</button>
+    </div>
+  </div>
+
   <!-- نافذة إضافة سلعة للوصل -->
   <div class="modal-backdrop" id="addItemModal">
     <div class="modal-card">
@@ -958,9 +977,12 @@
     // =========================================================
     // 1. إعدادات الاتصال بقاعدة البيانات السحابية Supabase
     // =========================================================
-    const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_9SZA97MNNKjvPHF5OiMOxw_4hBicoGj';
-    const ADMIN_PIN = '1234'; // الرمز السري لوضع المدير (يمكنك تغييره)
+    const DEFAULT_SUPABASE_URL = 'https://lchbszcqwaaocwrxuedq.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_9SZA97MNNKjvPHF5OiMOxw_4hBicoGj';
+    const ADMIN_PIN = '1234';
+
+    let SUPABASE_URL = localStorage.getItem('olive_sb_url') || DEFAULT_SUPABASE_URL;
+    let SUPABASE_ANON_KEY = localStorage.getItem('olive_sb_key') || DEFAULT_SUPABASE_KEY;
 
     let db = null;
     let isAdmin = false;
@@ -971,11 +993,32 @@
     let currentInvoiceItems = [];
     let html5QrCode = null;
 
-    // تهيئة Supabase
+    function openSetupModal() {
+      document.getElementById('setupUrlInput').value = SUPABASE_URL;
+      document.getElementById('setupKeyInput').value = SUPABASE_ANON_KEY;
+      document.getElementById('setupModal').classList.add('open');
+    }
+
+    async function saveCloudSetup() {
+      const url = document.getElementById('setupUrlInput').value.trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+      const key = document.getElementById('setupKeyInput').value.trim();
+      if (!url.startsWith('https://') || !key) {
+        alert('يرجى إدخال رابط مشروع صحيح يبدأ بـ https://');
+        return;
+      }
+      SUPABASE_URL = url;
+      SUPABASE_ANON_KEY = key;
+      localStorage.setItem('olive_sb_url', url);
+      localStorage.setItem('olive_sb_key', key);
+      db = null;
+      closeModal('setupModal');
+      await loadAllData();
+    }
+
     function initSupabase() {
       const badge = document.getElementById('connBadge');
-      if (SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
-        badge.textContent = 'يرجى وضع رابط المشروع';
+      if (!SUPABASE_URL || SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
+        badge.textContent = 'اضغط هنا لوضع رابط المشروع';
         badge.className = 'badge badge-conn-err';
         return false;
       }
@@ -989,7 +1032,6 @@
       }
     }
 
-    // تحديث الساعة الحية
     function updateClock() {
       const now = new Date();
       const formatted = now.getFullYear() + '/' +
@@ -1002,12 +1044,10 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // تنسيق العملة
     function formatDZD(num) {
       return Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    // التنقل بين التبويبات
     function switchTab(tabId, title, el) {
       document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
       document.getElementById('tab-' + tabId).classList.add('active');
@@ -1023,7 +1063,6 @@
       document.getElementById('sidebar').classList.toggle('open');
     }
 
-    // وضع المدير
     function toggleAdminMode() {
       if (!isAdmin) {
         const pin = prompt('أدخل الرمز السري لوضع المدير:');
@@ -1047,7 +1086,6 @@
       }
     }
 
-    // جلب كافة البيانات من السحابة
     async function loadAllData() {
       const badge = document.getElementById('connBadge');
       if (!db && !initSupabase()) return;
@@ -1073,7 +1111,7 @@
         renderAll();
       } catch (err) {
         console.error(err);
-        badge.textContent = 'خطأ في الاتصال';
+        badge.textContent = 'خطأ في الاتصال (اضغط للفحص)';
         badge.className = 'badge badge-conn-err';
       }
     }
@@ -1095,7 +1133,6 @@
       });
     }
 
-    // حساب إحصائيات اليوم (البطاقات الثلاث)
     function updateDashboardStats() {
       const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -1113,7 +1150,6 @@
       document.getElementById('statTodayCogs').textContent = `تكلفة البضاعة المباعة: ${formatDZD(totalCogs)} DZD`;
     }
 
-    // تعبئة قائمة المحلات في الوصل
     function populateStoreSelect() {
       const sel = document.getElementById('invoiceStoreSelect');
       const currentVal = sel.value;
@@ -1122,7 +1158,6 @@
       sel.value = currentVal;
     }
 
-    // ================= منطق إنشاء الوصل =================
     function openAddItemModal() {
       if (products.length === 0) {
         alert('يرجى إضافة منتجات أولاً من قسم "المنتجات والمخزون".');
@@ -1221,7 +1256,6 @@
       renderInvoiceItems();
     }
 
-    // حفظ الوصل في Supabase وتحديث المخزون والديون
     async function saveInvoice(shouldPrint) {
       const storeId = document.getElementById('invoiceStoreSelect').value;
       if (!storeId) {
@@ -1241,7 +1275,6 @@
       const notes = document.getElementById('invoiceNotes').value.trim();
 
       try {
-        // 1. حفظ الوصل
         const { data: invData, error: invErr } = await db.from('invoices').insert([{
           store_id: store.id,
           store_name: store.name,
@@ -1255,7 +1288,6 @@
 
         if (invErr) throw invErr;
 
-        // 2. تحديث المخزون لكل سلعة
         for (const item of currentInvoiceItems) {
           const prod = products.find(p => p.id === item.product_id);
           if (prod) {
@@ -1265,7 +1297,6 @@
           }
         }
 
-        // 3. تحديث دين المحل
         const newStoreDebt = Number(store.total_debt || 0) + remainingDebt;
         await db.from('stores').update({ total_debt: newStoreDebt }).eq('id', store.id);
 
@@ -1282,7 +1313,6 @@
       }
     }
 
-    // طباعة الوصل
     function printInvoiceObj(inv, totalStoreDebtAfter = null) {
       const printArea = document.getElementById('print-area');
       const itemsRows = (inv.items || []).map(i => `
@@ -1323,7 +1353,6 @@
       window.print();
     }
 
-    // ================= المصاريف اليومية =================
     function openQuickExpenseModal() {
       document.getElementById('expTitleInput').value = '';
       document.getElementById('expAmountInput').value = '';
@@ -1363,7 +1392,6 @@
       await loadAllData();
     }
 
-    // ================= الأرشيف والأرباح =================
     function renderArchive() {
       const q = (document.getElementById('archiveSearch').value || '').toLowerCase();
       const filtered = invoices.filter(i => (i.store_name || '').toLowerCase().includes(q));
@@ -1386,7 +1414,6 @@
       updateAdminVisibility();
     }
 
-    // ================= المنتجات والمخزون =================
     function openProductModal(prod = null) {
       if (!isAdmin && prod) {
         alert('يرجى تفعيل وضع المدير لتعديل المنتجات.');
@@ -1444,7 +1471,6 @@
       updateAdminVisibility();
     }
 
-    // ================= المحلات والديون =================
     function openStoreModal() {
       document.getElementById('storeNameInput').value = '';
       document.getElementById('storePhoneInput').value = '';
@@ -1516,7 +1542,6 @@
       await loadAllData();
     }
 
-    // ================= مسح الباركود =================
     function openScannerModal() {
       document.getElementById('scannerModal').classList.add('open');
       try {
@@ -1563,9 +1588,6 @@
       document.getElementById(id).classList.remove('open');
     }
 
-    // =========================================================
-    // 2. دعم تثبيت التطبيق على أي هاتف (PWA Manifest + SW)
-    // =========================================================
     function setupPWA() {
       const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
         <rect width="512" height="512" rx="110" fill="#1c2229"/>
