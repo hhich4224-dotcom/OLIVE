@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   
   <!-- مكتبة Supabase -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
   <!-- مكتبة مسح الباركود بالكاميرا -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
@@ -1023,10 +1023,16 @@
         return false;
       }
       try {
-        db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const clientFactory = window.supabase && (window.supabase.createClient || (window.supabase.default && window.supabase.default.createClient));
+        if (!clientFactory) {
+          badge.textContent = 'خطأ: تعذر تحميل مكتبة Supabase';
+          badge.className = 'badge badge-conn-err';
+          return false;
+        }
+        db = clientFactory(SUPABASE_URL, SUPABASE_ANON_KEY);
         return true;
       } catch (e) {
-        badge.textContent = 'خطأ في الاتصال';
+        badge.textContent = 'خطأ: ' + (e.message || 'فشل تهيئة الاتصال');
         badge.className = 'badge badge-conn-err';
         return false;
       }
@@ -1111,7 +1117,7 @@
         renderAll();
       } catch (err) {
         console.error(err);
-        badge.textContent = 'خطأ في الاتصال (اضغط للفحص)';
+        badge.textContent = 'خطأ: ' + (err.message || err.code || 'تحقق من الاتصال');
         badge.className = 'badge badge-conn-err';
       }
     }
